@@ -1,0 +1,215 @@
+\documentclass[sigplan,screen]{acmart}
+\usepackage{xurl}
+
+  \AtBeginDocument{%
+    \providecommand\BibTeX{{%
+      \normalfont B\kern-0.5em{\scshape i\kern-0.25em b}\kern-0.8em\TeX}}}
+
+  \settopmatter{printacmref=false}
+  \setcopyright{none}
+  \renewcommand\footnotetextcopyrightpermission[1]{}
+  \pagestyle{plain}
+
+  \begin{document}
+
+  \title{Relevance Feedback with LLMs \\ Progress Report}
+
+  \author{Yılmaz Yigitcan Ucan}
+  \affiliation{ucan.yigitcan@metu.edu.tr}
+
+  \author{Ergenekon Bugra Sahin}
+  \affiliation{ergenekon.sahin@metu.edu.tr}
+
+  \begin{abstract}
+  This project investigates whether large language models can improve classical
+  ad-hoc information retrieval through relevance feedback. We build a Lucene-based
+  search system and use BM25 as the main baseline. On top of this baseline, we
+  implement Rocchio relevance feedback in two settings: a traditional setting
+  using pseudo-relevance assumptions, and an LLM-assisted setting where an
+  open-weight large language model provides relevance-oriented feedback for
+  top-ranked documents or suggests query refinements. The goal is to examine
+  whether LLM-generated feedback can improve retrieval effectiveness compared to
+  standard retrieval without feedback and to classical feedback methods. We
+  evaluate the system using standard IR metrics such as MAP, NDCG, Precision@k,
+  and Recall@k on a benchmark dataset containing documents, queries, and
+  relevance judgments.
+  \end{abstract}
+
+  \maketitle
+
+  \section{Introduction}
+  Ad-hoc information retrieval systems typically rely on lexical matching
+  between queries and documents. While models such as BM25 are strong
+  baselines, they often struggle when queries are short, ambiguous, or use
+  different vocabulary than relevant documents. Relevance feedback addresses
+  this issue by refining the original query using information from retrieved
+  documents, and Rocchio is one of the most established methods for this
+  purpose.
+
+  In this project, we investigate whether large language models can improve
+  relevance feedback in a practical retrieval pipeline. We build a
+  Lucene-based search system and compare three settings: baseline BM25
+  retrieval, classical Rocchio feedback, and Rocchio feedback assisted by an
+  open-weight LLM. The LLM is used to provide relevance-oriented feedback or
+  query refinement based on the initial search results.
+
+  \section{Methodology/System Architecture}
+
+  Our pipeline keeps Apache Lucene (via PyLucene) as the base retriever and
+  layers feedback mechanisms on top of it. The data flow is: AP corpus
+  $\rightarrow$ TREC parser $\rightarrow$ Lucene inverted index $\rightarrow$
+  BM25 retrieval $\rightarrow$ (optional) Rocchio reformulation $\rightarrow$
+  re-ranked results $\rightarrow$ evaluation or web UI display. The three
+  retrieval variants share this backbone and only differ in the feedback stage.
+  The whole environment (PyLucene, Java 21, Python 3.11+) is packaged in a
+  Docker Compose setup so that indexing, retrieval, evaluation, and the web
+  demo can be invoked as individual services.
+
+  \begin{itemize}
+  \item \textbf{Data:} TREC Associated Press AP88 collection, parsed from its
+  SGML-like \texttt{<DOC>}/\texttt{<TEXT>}/\texttt{<HEAD>} format with our
+  own parser. Topics 1--50 and the qrels file are loaded from the standard
+  TREC release.
+
+  \item \textbf{Index:} A Lucene inverted index over an analyzed
+  \texttt{text} field that combines \texttt{<TEXT>} and (optionally)
+  \texttt{<HEAD>}, plus a stored \texttt{docno} field for TREC run output.
+  Preprocessing uses Lucene's \texttt{StandardAnalyzer} (lowercasing,
+  tokenization). We currently build only a standard term index; positional
+  indexing is enabled by default in Lucene and remains available if we later
+  need phrase queries.
+
+  \item \textbf{Query Processing:} Title-only queries are extracted from
+  TREC topics and tokenized with the same analyzer used for indexing.
+  Ranking uses Lucene's \texttt{BM25Similarity} with configurable $k_1$ and
+  $b$. For the Rocchio variant, we compute term weights over the top-$k$
+  retrieved documents using tf-idf vectors with stopword filtering, combine
+  them with the original query vector under the standard
+  $\alpha q + \beta \bar{d}_R - \gamma \bar{d}_{NR}$ formulation, and
+  re-issue the expanded query as a Lucene boolean query in which original
+  query terms carry a fixed boost and the top expansion terms carry their
+  normalized Rocchio weights.
+
+  \item \textbf{User Interface:} A Vite + React + TypeScript frontend
+  (web/) backed by a Python HTTP API that wraps the same retrieval/Rocchio
+  code used in batch evaluation. The user enters a free-text query and sees
+  baseline BM25 and Rocchio results side by side, including document
+  snippets, scores, and the expanded query terms. Evaluation is done offline
+  through TREC run files using our evaluation package, reporting MAP,
+  NDCG@k, P@k, and Recall@k. We do not currently support phrase, wildcard,
+  or proximity queries; relevance feedback is the project's main focus and is
+  already wired into both the CLI and the UI.
+  \end{itemize}
+
+  \subsection{Milestones and Schedule}
+  \textbf{Progress:} We are largely on track with the proposed 8-week plan.
+  Weeks 1--4 are complete: dataset acquisition, Lucene indexing, BM25
+  retrieval, evaluation pipeline, and classical Rocchio are all implemented
+  and working end-to-end. The true-relevance mode is also implemented, but
+  we have not included it in the evaluation because it requires manual data
+  entry for testing. The web demo, originally scheduled for Weeks 7--8, was
+  started early and is functional for the BM25 and Rocchio variants. After
+  observing that an initial Rocchio implementation underperformed the BM25
+  baseline, we revised it to use stopword-filtered tf-idf vectors and
+  boosted query reformulation; the revised classical Rocchio now improves
+  MAP by roughly 15\% over BM25 and gives us a fair baseline against which
+  the LLM-assisted variant can be compared. The remaining work, integrating
+  the open-weight LLM into the feedback loop and running the full three-way
+  comparison, is the focus of Weeks 5--6 and is in progress.
+
+  \section{Experiments and Evaluation}
+  \subsection{Dataset}
+  \textbf{All required data has been acquired and preprocessed.} We use the
+  TREC Associated Press AP88 collection. \textbf{Note: although the proposal
+  referred to AP88--AP90, only the AP88 subset (322 source files) was
+  available to us, so the indexed corpus consists of 79{,}893 documents.}
+  During parsing, 30 documents were skipped due to malformed SGML markup.
+  Each document averages roughly 400 tokens. The collection is accompanied
+  by 50 TREC topics and the corresponding deep relevance judgments, which
+  provide multiple relevant documents per query, a prerequisite for
+  meaningful feedback experiments.
+
+  \subsection{Inverted index}
+  We use \textbf{Apache Lucene through PyLucene} as our IR toolkit, with our
+  evaluation package for evaluation. The inverted index has been built
+  successfully: documents are indexed under the \texttt{text} field with the
+  \texttt{StandardAnalyzer}, and BM25 retrieval runs end-to-end through the
+  retrieval pipeline producing standard TREC run files.
+
+  We have evaluated two ranking schemes so far: BM25 baseline and Rocchio
+  pseudo-relevance feedback over BM25, both on topics 1--50 against the qrels
+  file, under identical experimental conditions: the same index, the same
+  BM25 parameters $k_1 = 1.2$, $b = 0.75$, the same top-$k = 1000$ retrieval
+  depth, and the same evaluator. The only independent variable is the presence
+  of the feedback stage. The Rocchio PRF configuration uses the top 10
+  pseudo-relevant documents with $\alpha = 1.0$, $\beta = 0.75$, $\gamma = 0.0$,
+  an English stopword filter on candidate expansion terms, tf-idf weighting
+  against corpus document frequencies, and a boost of 3.0 on the original
+  query terms in the reformulated boolean query. Reported metrics are MAP,
+  NDCG@\{10, 100\}, P@10, and Recall@1000.
+
+  \begin{table}[h]
+  \caption{Results on AP88, topics 1--50 (ranking quality).}
+  \begin{tabular}{lccc}
+  \hline
+  System & MAP & NDCG@10 & NDCG@100 \\
+  \hline
+  BM25 baseline & 0.292 & 0.395 & 0.463 \\
+  Rocchio (PRF) & \textbf{0.336} & \textbf{0.453} & \textbf{0.514} \\
+  Rocchio (LLM) & --- & --- & --- \\
+  \hline
+  \end{tabular}
+  \end{table}
+
+  \begin{table}[h]
+  \caption{Results on AP88, topics 1--50 (early precision and recall).}
+  \begin{tabular}{lcc}
+  \hline
+  System & P@10 & R@1000 \\
+  \hline
+  BM25 baseline & 0.348 & 0.759 \\
+  Rocchio (PRF) & \textbf{0.420} & \textbf{0.802} \\
+  Rocchio (LLM) & --- & --- \\
+  \hline
+  \end{tabular}
+  \end{table}
+
+  The Rocchio PRF variant improves MAP by roughly 15\% relative to the BM25
+  baseline (0.292 $\rightarrow$ 0.336), with the largest absolute gain on
+  early-precision metrics (P@10: 0.348 $\rightarrow$ 0.420, +20.7\%
+  relative) and consistent improvements across NDCG and recall. This is in
+  the range typically reported for Rocchio on TREC AP and provides a fair
+  reference point for the upcoming LLM-assisted experiments. An earlier
+  version of our Rocchio implementation, which used raw term frequencies
+  without stopword filtering or IDF weighting, actually underperformed BM25
+  (MAP $= 0.267$). That negative result was a useful diagnostic: it
+  illustrated how sensitive PRF is to noise in the feedback signal and
+  directly motivates the LLM-assisted variant, where an LLM can be used to
+  filter or refine the feedback set before reweighting.
+
+  \subsection{Things to do}
+  \begin{itemize}
+  \item Integrate an open-weight LLM (served via DeepInfra) into the
+  feedback loop, in two modes: (a) LLM-as-judge, classifying top-$k$
+  documents as relevant or not before Rocchio reweighting; and (b)
+  LLM-as-expander, generating additional feedback terms or a reformulated
+  query from the original query and retrieved snippets. The intended models
+  are two DeepInfra-hosted open-weight models; if evaluation cost becomes too
+  high, we will use only the smaller option.
+  \item Run a sensitivity analysis over the Rocchio feedback depth
+  (top-$k_{fb} \in \{5, 10, 15, 20\}$) and the $\alpha, \beta$ weights, so
+  that the classical baseline is reported under its best configuration and
+  the LLM variant is compared against a tuned reference.
+  \item Run the full three-way comparison (BM25 / Rocchio-PRF /
+  Rocchio-LLM) over all 50 topics under identical evaluation conditions and
+  produce the final results table.
+  \item Add a third side-by-side column to the web UI for the LLM-assisted
+  variant, including a panel that shows the LLM's suggested expansion terms
+  or relevance judgments for transparency.
+  \item Compare the LLM's relevance judgments against the official qrels, as
+  a secondary diagnostic of the LLM's quality as a relevance signal.
+  \item Write the final report and prepare the presentation; clean up the
+  GitHub repository and finalize the README.
+  \end{itemize}
+
+  \end{document}

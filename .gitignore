@@ -1,0 +1,44 @@
+.DS_Store
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.venv/
+artifacts/
+.tmp-home/
+web/dist/
+web/node_modules/
+.env
+.env.*
+!.env.example
+.conda-envs
+.conda-home
+.conda-pkgs
+
+# LaTeX build artifacts
+*.aux
+*.log
+*.out
+*.synctex.gz
+*.fdb_latexmk
+*.fls
+*.bbl
+*.blg
+
+# Python packaging / test tooling
+build/
+dist/
+.ruff_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# Vite dev cache
+web/.vite/
+
+# Editor / OS cruft
+.idea/
+Thumbs.db
+*.swp
+*~

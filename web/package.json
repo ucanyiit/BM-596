@@ -1,0 +1,25 @@
+{
+  "name": "info-ret-ui",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.100.9",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.2.4",
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.1",
+    "daisyui": "^5.5.19",
+    "tailwindcss": "^4.2.4",
+    "typescript": "^5.5.4",
+    "vite": "^5.4.10"
+  }
+}

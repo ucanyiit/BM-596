@@ -1,0 +1,269 @@
+%%
+%% This is file `sample-sigplan.tex',
+%% generated with the docstrip utility.
+%%
+%% The original source files were:
+%%
+%% samples.dtx  (with options: `sigplan')
+%% 
+%% IMPORTANT NOTICE:
+%% 
+%% For the copyright see the source file.
+%% 
+%% Any modified versions of this file must be renamed
+%% with new filenames distinct from sample-sigplan.tex.
+%% 
+%% For distribution of the original source see the terms
+%% for copying and modification in the file samples.dtx.
+%% 
+%% This generated file may be distributed as long as the
+%% original source files, as listed above, are part of the
+%% same distribution. (The sources need not necessarily be
+%% in the same archive or directory.)
+%%
+%% The first command in your LaTeX source must be the \documentclass command.
+\documentclass[sigplan,screen]{acmart}
+%% NOTE that a single column version is required for 
+%% submission and peer review. This can be done by changing
+%% the \doucmentclass[...]{acmart} in this template to 
+%% \documentclass[manuscript,screen,review]{acmart}
+%% 
+%% To ensure 100% compatibility, please check the white list of
+%% approved LaTeX packages to be used with the Master Article Template at
+%% https://www.acm.org/publications/taps/whitelist-of-latex-packages 
+%% before creating your document. The white list page provides 
+%% information on how to submit additional LaTeX packages for 
+%% review and adoption.
+%% Fonts used in the template cannot be substituted; margin 
+%% adjustments are not allowed.
+%%
+%% \BibTeX command to typeset BibTeX logo in the docs
+\AtBeginDocument{%
+  \providecommand\BibTeX{{%
+    \normalfont B\kern-0.5em{\scshape i\kern-0.25em b}\kern-0.8em\TeX}}}
+
+%% The majority of ACM publications use numbered citations and
+%% references.  The command \citestyle{authoryear} switches to the
+%% "author year" style.
+%%
+%% If you are preparing content for an event
+%% sponsored by ACM SIGGRAPH, you must use the "author year" style of
+%% citations and references.
+%% Uncommenting
+%% the next command will enable that style.
+%%\citestyle{acmauthoryear}
+
+\settopmatter{printacmref=false}
+\setcopyright{none}
+\renewcommand\footnotetextcopyrightpermission[1]{} % removes footnote with conference information in first column
+\pagestyle{plain} % removes running headers
+%%
+%% end of the preamble, start of the body of the document source.
+
+\begin{document}
+
+%% The "title" command has an optional parameter,
+%% allowing the author to define a "short title" to be used in page headers.
+\title{Relevance Feedback with LLMs\\ BM596}
+
+\author{Yılmaz Yigitcan Ucan}
+\affiliation{%
+ucan.yigitcan@metu.edu.tr}
+
+
+\author{Ergenekon Bugra Sahin}
+\affiliation{%
+ergenekon.sahin@metu.edu.tr}
+
+
+%%
+%% By default, the full list of authors will be used in the page
+%% headers. Often, this list is too long, and will overlap
+%% other information printed in the page headers. This command allows
+%% the author to define a more concise list
+%% of authors' names for this purpose.
+%\renewcommand{\shortauthors}{Trovato and Tobin, et al.}
+  
+%%
+%% The abstract is a short summary of the work to be presented in the
+%% article.
+\begin{abstract}
+This project investigates whether large language models can improve classical ad-hoc information retrieval through relevance feedback. We will build a Lucene-based search system and use BM25 as the main baseline. On top of this baseline, we will implement Rocchio relevance feedback in two settings: a traditional setting using pseudo-relevance assumptions, and an LLM-assisted setting where an open-weight large language model provides relevance-oriented feedback for top-ranked documents or suggests query refinements. The goal is to examine whether LLM-generated feedback can improve retrieval effectiveness compared to standard retrieval without feedback and to classical feedback methods. We will evaluate the system using standard IR metrics such as MAP, NDCG, Precision@k, and Recall@k on a benchmark dataset containing documents, queries, and relevance judgments. In addition, we will develop a simple web-based interface to demonstrate the retrieval pipeline and compare system outputs qualitatively.
+\end{abstract}
+%%
+%% Keywords. The author(s) should pick words that accurately describe
+%% the work being presented. Separate the keywords with commas.
+%\keywords{datasets, neural networks, gaze detection, text tagging}
+
+
+%%
+%% This command processes the author and affiliation and title
+%% information and builds the first part of the formatted document.
+\maketitle
+
+\section{Introduction}
+Ad-hoc information retrieval systems typically rely on lexical matching between queries and documents. While models such as BM25 are strong baselines, they often struggle when queries are short, ambiguous, or use different vocabulary than relevant documents. Relevance feedback addresses this issue by refining the original query using information from retrieved documents, and Rocchio is one of the most established methods for this purpose.
+
+In this project, we investigate whether large language models can improve relevance feedback in a practical retrieval pipeline. We will build a Lucene-based search system and compare three settings: baseline BM25 retrieval, classical Rocchio feedback, and Rocchio feedback assisted by an open-weight LLM. The LLM will be used to provide relevance-oriented feedback or query refinement based on the initial search results.
+
+This problem is interesting because it combines a classical IR technique with recent advances in language models. Our goal is to evaluate whether LLM-assisted feedback can improve retrieval effectiveness over standard retrieval and traditional feedback methods.
+
+\section{Related Work}
+
+Relevance feedback is a classical topic in information retrieval, and
+the Rocchio algorithm is one of its most established methods
+\cite{Rocchio71,Salton83}. Rocchio reformulates the query by moving it
+toward relevant documents and away from non-relevant ones in the vector
+space. Its main strengths are simplicity, efficiency, and strong
+performance when good feedback is available. However, in
+pseudo-relevance feedback settings, it can suffer from query drift if
+the top-ranked documents are not actually relevant.
+
+More recent work has explored neural and language-model-based retrieval
+methods. Dense retrieval models such as Sentence-BERT can better capture
+semantic similarity when relevant documents do not share enough lexical
+overlap with the query \cite{Reimers19}. In addition, large language
+models have been used for query expansion, reranking, and retrieval
+support, offering more flexible and semantically informed
+reformulations \cite{Pradeep23,Mackie23}. These approaches can improve
+retrieval quality, but they often introduce higher computational cost,
+latency, and less controllable outputs.
+
+This project combines these two directions. Instead of replacing the
+retrieval pipeline with a fully neural system, we keep Lucene and BM25
+as the base retriever and use an open-weight LLM to provide
+relevance-oriented feedback. This allows us to evaluate whether
+LLM-assisted query reformulation can improve classical Rocchio feedback
+in a practical Lucene-based retrieval system.
+
+\section{Approach}
+
+Our approach includes the following configurations:
+
+\begin{enumerate}
+    \item \textbf{Baseline retrieval} \\
+    The first system will use standard Lucene indexing and BM25 retrieval without any feedback. This will serve as the main baseline.
+
+    \item \textbf{Classical Rocchio feedback} \\
+    In the second system, we will apply Rocchio-based query reformulation using top-ranked documents. Depending on the dataset and experimental setting, we may use either:
+    \begin{itemize}
+        \item true relevance judgments for simulated relevance feedback, or
+        \item top-\(k\) retrieved documents as pseudo-relevant documents
+    \end{itemize}
+    The reformulated query will then be re-issued to Lucene, and the resulting ranking will be evaluated.
+
+    \item \textbf{LLM-assisted relevance feedback} \\
+    In the third system, we will use an open-weight LLM to provide feedback on initially retrieved documents. The LLM may be used in one or both of the following ways:
+    \begin{itemize}
+        \item classify whether top-ranked documents are relevant to the query
+        \item generate additional feedback terms or a reformulated query based on the query and retrieved snippets
+    \end{itemize}
+    The feedback produced by the LLM will then be incorporated into the Rocchio framework. In other words, the LLM will not replace retrieval directly; rather, it will improve the feedback signal used for query reformulation.
+\end{enumerate}
+
+\subsection{Main modules}
+
+\begin{itemize}
+    \item \textbf{Data parsing and indexing:} Parse the dataset, preprocess documents, and build a Lucene inverted index.
+    \item \textbf{Query processing:} Parse incoming queries, tokenize them, and prepare them for retrieval and reformulation.
+    \item \textbf{Ranking and retrieval:} Retrieve documents using BM25. Then apply Rocchio-based reformulation with and without LLM assistance.
+    \item \textbf{LLM feedback module:} Use an open-weight LLM to analyze the initial retrieval results and produce relevance-oriented feedback.
+    \item \textbf{Evaluation:} Compare all system variants using standard IR evaluation metrics.
+    \item \textbf{User Interface:} Build a simple web interface that allows users to submit queries and inspect baseline and feedback-enhanced results side by side.
+\end{itemize}
+
+\subsection{Expected contribution}
+
+The main contribution of the project is an empirical comparison between:
+\begin{itemize}
+    \item standard BM25 retrieval,
+    \item classical Rocchio feedback,
+    \item Rocchio feedback enhanced by an open-weight LLM
+\end{itemize}
+
+This will help us understand whether LLM-assisted feedback can provide measurable gains in retrieval effectiveness in a practical Lucene-based system.
+
+\subsection{3.1 Milestones and Schedule}
+
+A tentative 8-week plan is as follows:
+\begin{itemize}
+    \item Weeks 1--2: Select dataset, review relevant literature, define evaluation setup, parse data, and build the Lucene indexing pipeline
+    \item Weeks 3--4: Implement baseline BM25 retrieval and evaluation pipeline, and implement classical Rocchio relevance feedback
+    \item Weeks 5--6: Integrate the open-weight LLM for relevance estimation or query refinement, and run experiments comparing baseline, Rocchio, and LLM-assisted Rocchio
+    \item Weeks 7--8: Develop a simple web UI for demonstration, finalize experiments, write the final report, prepare the presentation, and clean up the GitHub repository
+\end{itemize}
+
+\section{Data Set}
+
+We will use the \textbf{Associated Press (AP)} collection from the
+TREC ad-hoc retrieval tracks (AP88--AP90). The corpus contains approximately 242,000 newswire
+documents with an average length of around 400 tokens per document.
+The collection is accompanied by standard TREC query sets and
+relevance judgments (qrels) covering dozens of topics, each with
+multiple relevant documents per query. No crawler will be implemented;
+the data is provided directly and will be parsed from its TREC-format
+source files.
+
+The AP collection is well suited to this project for two reasons.
+First, it has been the standard benchmark for relevance feedback
+research since the early TREC evaluations; the Rocchio algorithm and
+many of its variants were originally evaluated on this collection,
+which means published baselines are available for sanity-checking our
+implementation. Second, the availability of deep relevance
+judgments---multiple relevant documents per query is a prerequisite
+for meaningful feedback experiments; collections with sparse qrels
+do not provide sufficient positive signal for query reformulation.
+
+\subsection{Inverted index}
+
+We will build a Lucene-based inverted index over document text. Our
+preprocessing pipeline will include lowercasing, tokenization, and stop-word removal.
+
+We will also consider basic normalization for hyphenated terms,
+possessives, acronyms, and punctuation. The main index will be a
+standard inverted index, and we may use Lucene's positional indexing if
+phrase-level retrieval becomes useful. Compression will rely on
+Lucene's built-in indexing mechanisms rather than a custom method.
+
+\section{Tools}
+
+The main implementation will use the following tools:
+\begin{itemize}
+    \item \textbf{Apache Lucene} for indexing and retrieval
+    \item \textbf{Java} for the core search engine
+    \item \textbf{An open-weight LLM} for relevance feedback or query reformulation
+    \item \textbf{\texttt{trec\_eval} or compatible tooling} for evaluation
+    \item \textbf{A simple web framework} for the demo interface
+\end{itemize}
+
+Possible supporting tools include:
+\begin{itemize}
+    \item Lucene analyzers for tokenization and stemming
+    \item a local or API-based framework for running the LLM
+    \item lightweight scripts for experiment orchestration
+    \item React or another lightweight frontend framework for the demo UI
+\end{itemize}
+
+We will evaluate the system using:
+\begin{itemize}
+    \item MAP
+    \item NDCG@\textit{k}
+    \item Precision@\textit{k}
+    \item Recall@\textit{k}
+    \item MRR, if appropriate for the dataset
+\end{itemize}
+
+The user interface will allow users to enter a query and compare
+baseline retrieval results with feedback-enhanced results side by side.
+
+%%
+%% The next two lines define the bibliography style to be used, and
+%% the bibliography file.
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{refs}
+
+
+\end{document}
+\endinput
+%%
+%% End of file `sample-sigplan.tex'.

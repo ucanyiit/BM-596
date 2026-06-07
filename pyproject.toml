@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ap-bm25"
+version = "0.1.0"
+description = "BM25 baseline on AP88 using pyLucene"
+requires-python = ">=3.11"
+dependencies = [
+	"fastapi>=0.115",
+	"ir-measures>=0.4",
+	"openai>=1.40",
+	"python-dotenv>=1.0",
+	"uvicorn[standard]>=0.32",
+]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
